@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Button, Modal, Pill } from '@ruan-diego/mini-design-system';
 import { cancelarPedido, obterPedido, type PagamentoDoPedido, type Pedido } from '../api/pedidos';
-import { useConta } from '../contexto';
-import { numeroDoPedido } from '../enderecos';
+import { useCaminho, useConta } from '../contexto';
+import { formatarCep, numeroDoPedido } from '../enderecos';
 import { PODE_CANCELAR, descreverPagamento, linhaDoTempo } from '../linhaDoTempo';
 import { ROTULO_STATUS, TOM_STATUS, formatarDataHora, formatarMoeda } from '../pedidosLista';
 import { useRecurso } from '../useRecurso';
@@ -11,6 +11,9 @@ import { useRecurso } from '../useRecurso';
 /** "no Pix", "no cartão final 1112". */
 const ondeEstorna = ({ metodo, finalCartao }: PagamentoDoPedido) =>
   metodo === 'PIX' ? 'no Pix' : `no cartão${finalCartao ? ` final ${finalCartao}` : ''}`;
+
+/** De quanto em quanto tempo o pedido que espera pagamento é consultado de novo. */
+export const INTERVALO_DA_CONSULTA_MS = 3000;
 
 /** O carrinho aceita de 1 a 10 unidades por item. */
 const MAXIMO_POR_ITEM = 10;
@@ -23,11 +26,12 @@ const MAXIMO_POR_ITEM = 10;
 export function PedidoDetalhe() {
   const { id = '' } = useParams();
   const { getToken } = useConta();
+  const caminho = useCaminho();
   const pedido = useRecurso((sinal) => obterPedido(getToken, id, sinal), `${id}`);
 
   return (
     <section className="wrap conta-detalhe">
-      <Link className="voltar" to="../pedidos">
+      <Link className="voltar" to={caminho('pedidos')}>
         <span aria-hidden="true">←</span> Meus pedidos
       </Link>
 
@@ -61,6 +65,28 @@ function Conteudo({ inicial }: { inicial: Pedido }) {
   const [cancelando, setCancelando] = useState(false);
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
+
+  // O pagamento é aprovado no pagamento-service e o pedido só fica sabendo por evento, um instante depois. Quem chega
+  // aqui logo após pagar ainda vê "Aguardando pagamento": a tela consulta de novo, em silêncio, até o status mudar.
+  const { id, status } = pedido;
+  useEffect(() => {
+    if (status !== 'AGUARDANDO_PAGAMENTO') return;
+    const controle = new AbortController();
+    const relogio = setInterval(() => {
+      obterPedido(getToken, id, controle.signal).then(
+        (atual) => {
+          if (controle.signal.aborted || atual.status === 'AGUARDANDO_PAGAMENTO') return;
+          setPedido(atual);
+          setAviso(`Pedido atualizado: ${ROTULO_STATUS[atual.status]}.`);
+        },
+        () => {}, // falha de rede numa consulta de fundo: a próxima tenta de novo
+      );
+    }, INTERVALO_DA_CONSULTA_MS);
+    return () => {
+      clearInterval(relogio);
+      controle.abort();
+    };
+  }, [getToken, id, status]);
 
   async function cancelar() {
     if (cancelando) return;
@@ -165,7 +191,7 @@ function Conteudo({ inicial }: { inicial: Pedido }) {
               {pedido.endereco.logradouro}, {pedido.endereco.numero}
               {pedido.endereco.complemento ? `, ${pedido.endereco.complemento}` : ''}
               <br />
-              {pedido.endereco.bairro} · {pedido.endereco.cidade}, {pedido.endereco.uf} · {pedido.endereco.cep}
+              {pedido.endereco.bairro} · {pedido.endereco.cidade}, {pedido.endereco.uf} · CEP {formatarCep(pedido.endereco.cep)}
             </address>
             <p className="muted">
               {pedido.frete.nome} · até {pedido.frete.prazoDias} {pedido.frete.prazoDias === 1 ? 'dia útil' : 'dias úteis'}

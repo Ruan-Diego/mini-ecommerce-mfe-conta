@@ -1,10 +1,11 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { criarEventBus } from '@ruan-diego/mini-event-contracts';
 import App from '../App';
 import type { Pedido, StatusPedido } from '../api/pedidos';
 import { descreverPagamento, linhaDoTempo } from '../linhaDoTempo';
+import { INTERVALO_DA_CONSULTA_MS } from './PedidoDetalhe';
 
 const ID = '22222222-aaaa-bbbb-cccc-dddddddddddd';
 
@@ -79,6 +80,29 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Detalhe do pedido', () => {
+  it('quem chega logo depois de pagar vê o pedido mudar para Pago sozinho', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const chamadas = servidor(pedido('AGUARDANDO_PAGAMENTO'));
+      renderizar();
+      await screen.findByRole('heading', { level: 1, name: 'Pedido #10482' });
+      expect(screen.getAllByText('Aguardando pagamento').length).toBeGreaterThan(0);
+
+      servidor(pedido('PAGO'));
+      await act(() => vi.advanceTimersByTimeAsync(INTERVALO_DA_CONSULTA_MS));
+      expect(await screen.findByText('Pedido atualizado: Pago.')).toBeInTheDocument();
+      expect(screen.getByText('Cartão de crédito final 1112')).toBeInTheDocument();
+
+      // Pago: não há mais o que esperar, a consulta para.
+      const depois = servidor(pedido('PAGO'));
+      await act(() => vi.advanceTimersByTimeAsync(INTERVALO_DA_CONSULTA_MS * 3));
+      expect(depois).toHaveLength(0);
+      expect(chamadas).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('mostra linha do tempo, itens, entrega, pagamento e valores', async () => {
     servidor(pedido('EM_SEPARACAO'));
     renderizar();
