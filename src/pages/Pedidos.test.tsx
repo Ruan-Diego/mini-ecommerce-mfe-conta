@@ -49,14 +49,14 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-const numeros = () => within(screen.getByRole('list', { name: 'Pedidos' })).getAllByRole('link').map((l) => l.textContent ?? '');
+const numeros = () => within(screen.getByRole('table', { name: 'Pedidos' })).getAllByRole('row').slice(1).map((l) => l.textContent ?? '');
 
 describe('Meus pedidos', () => {
   it('lista do mais recente para o mais antigo, mesmo se o servidor mandar fora de ordem', async () => {
     servidor([pedido(3), pedido(9), pedido(5)]);
     renderizar();
 
-    await screen.findByRole('list', { name: 'Pedidos' });
+    await screen.findByRole('table', { name: 'Pedidos' });
     const ordem = numeros();
     expect(ordem[0]).toContain('#10009');
     expect(ordem[1]).toContain('#10005');
@@ -69,7 +69,7 @@ describe('Meus pedidos', () => {
     servidor(Array.from({ length: 12 }, (_, i) => pedido(i + 1)));
     renderizar();
 
-    await screen.findByRole('list', { name: 'Pedidos' });
+    await screen.findByRole('table', { name: 'Pedidos' });
     expect(numeros()).toHaveLength(POR_PAGINA);
     expect(screen.getByText('Página 1 de 2')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Anterior' })).toBeDisabled();
@@ -84,7 +84,7 @@ describe('Meus pedidos', () => {
     servidor([...Array.from({ length: 11 }, (_, i) => pedido(i + 1, 'PAGO')), pedido(20, 'CANCELADO')]);
     renderizar('/pedidos?pagina=2');
 
-    await screen.findByRole('list', { name: 'Pedidos' });
+    await screen.findByRole('table', { name: 'Pedidos' });
     await userEvent.click(screen.getByRole('button', { name: 'Cancelado' }));
     expect(screen.getByRole('button', { name: 'Cancelado' })).toHaveAttribute('aria-pressed', 'true');
     expect(numeros()).toHaveLength(1);
@@ -99,7 +99,7 @@ describe('Meus pedidos', () => {
     servidor([pedido(1, 'PAGO')]);
     renderizar();
 
-    await screen.findByRole('list', { name: 'Pedidos' });
+    await screen.findByRole('table', { name: 'Pedidos' });
     await userEvent.click(screen.getByRole('button', { name: 'Entregue' }));
     expect(screen.getByText('Nenhum pedido entregue.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Ver todos os pedidos' }));
@@ -122,14 +122,14 @@ describe('Meus pedidos', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar seus pedidos.');
     servidor([pedido(1)]);
     await userEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
-    expect(await screen.findByRole('list', { name: 'Pedidos' })).toBeInTheDocument();
+    expect(await screen.findByRole('table', { name: 'Pedidos' })).toBeInTheDocument();
   });
 
   it('cada pedido leva ao detalhe', async () => {
     servidor([pedido(7)]);
     renderizar();
 
-    const link = (await screen.findAllByRole('link', { name: /Pedido #10007/ }))[0];
+    const link = (await screen.findAllByRole('link', { name: 'Ver detalhes do pedido #10007' }))[0];
     expect(link).toHaveAttribute('href', '/pedidos/00000007-aaaa-bbbb-cccc-dddddddddddd');
   });
 });

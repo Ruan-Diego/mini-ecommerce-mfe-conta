@@ -1,7 +1,7 @@
 import { Link, useSearchParams } from 'react-router-dom';
 import { Button, Chip, Pill } from '@ruan-diego/mini-design-system';
 import { meusPedidos, type StatusPedido } from '../api/pedidos';
-import { useConta } from '../contexto';
+import { useCaminho, useConta } from '../contexto';
 import { numeroDoPedido } from '../enderecos';
 import {
   ROTULO_STATUS,
@@ -79,6 +79,7 @@ interface PropsLista {
 }
 
 function Lista({ todos, status, pagina: pedida, onStatus, onPagina }: PropsLista) {
+  const caminho = useCaminho();
   if (todos.length === 0) {
     return (
       <div className="card estado-vazio">
@@ -119,22 +120,48 @@ function Lista({ todos, status, pagina: pedida, onStatus, onPagina }: PropsLista
           </Button>
         </div>
       ) : (
-        <ol className="lista-pedidos" aria-label="Pedidos">
-          {itens.map((pedido) => (
-            <li key={pedido.id}>
-              <Link className="card pedido-linha" to={pedido.id}>
-                <span className="pedido-info">
-                  <span className="h4">Pedido {numeroDoPedido(pedido)}</span>
-                  <span className="muted">
-                    {formatarData(pedido.criadoEm)} · {resumoDosItens(pedido)}
-                  </span>
-                </span>
-                <Pill tom={TOM_STATUS[pedido.status]}>{ROTULO_STATUS[pedido.status]}</Pill>
-                <span className="pedido-total">{formatarMoeda(pedido.total)}</span>
-              </Link>
-            </li>
-          ))}
-        </ol>
+        <>
+          {/* Em tela estreita a tabela rola de lado; os links dela deixam rolar pelo teclado. */}
+          <div className="card scroll pedidos-tabela">
+            <table className="tbl">
+              <caption className="sr">Pedidos</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Pedido</th>
+                  <th scope="col">Data</th>
+                  <th scope="col">Itens</th>
+                  <th scope="col">Total</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">
+                    <span className="sr">Ação</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {itens.map((pedido) => (
+                  <tr key={pedido.id}>
+                    <td className="mono">{numeroDoPedido(pedido)}</td>
+                    <td className="muted">{formatarData(pedido.criadoEm)}</td>
+                    <td>{resumoDosItens(pedido)}</td>
+                    <td className="price">{formatarMoeda(pedido.total)}</td>
+                    <td>
+                      <Pill tom={TOM_STATUS[pedido.status]}>{ROTULO_STATUS[pedido.status]}</Pill>
+                    </td>
+                    <td className="pedidos-acao">
+                      <Link className="btn btn-sec btn-sm" to={caminho(`pedidos/${pedido.id}`)}>
+                        Ver detalhes{' '}
+                        <span className="sr">do pedido {numeroDoPedido(pedido)}</span>
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="muted pedidos-contagem">
+            {filtrados.length} {filtrados.length === 1 ? 'pedido' : 'pedidos'} · mais recentes primeiro
+          </p>
+        </>
       )}
 
       {totalDePaginas > 1 && (

@@ -11,9 +11,9 @@ import './conta.css';
  * Módulo exposto como ./App. O shell monta este componente numa rota com "/*",
  * então as rotas abaixo são relativas a props.basePath.
  */
-export default function App({ getToken, eventBus }: PropsRemoto) {
+export default function App({ basePath, getToken, eventBus }: PropsRemoto) {
   return (
-    <ContaProvider getToken={getToken} eventBus={eventBus}>
+    <ContaProvider basePath={basePath} getToken={getToken} eventBus={eventBus}>
       <Routes>
         <Route element={<LayoutConta />}>
           <Route index element={<MinhaConta />} />
