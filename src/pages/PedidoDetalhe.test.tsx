@@ -4,14 +4,26 @@ import { MemoryRouter } from 'react-router-dom';
 import { criarEventBus } from '@ruan-diego/mini-event-contracts';
 import App from '../App';
 import type { Pedido, StatusPedido } from '../api/pedidos';
-import { linhaDoTempo } from '../linhaDoTempo';
+import { descreverPagamento, linhaDoTempo } from '../linhaDoTempo';
 
 const ID = '22222222-aaaa-bbbb-cccc-dddddddddddd';
+
+const CAMINHO: StatusPedido[] = ['AGUARDANDO_PAGAMENTO', 'PAGO', 'EM_SEPARACAO', 'ENVIADO', 'ENTREGUE'];
+
+/** Como o servidor: uma entrada por status alcançado, uma por dia. O cancelado foi cancelado depois de pago. */
+function historico(status: StatusPedido): Pedido['historico'] {
+  const ate: StatusPedido[] =
+    status === 'CANCELADO' ? ['AGUARDANDO_PAGAMENTO', 'PAGO', 'CANCELADO'] : CAMINHO.slice(0, CAMINHO.indexOf(status) + 1);
+  return ate.map((s, i) => ({ status: s, em: `2026-10-0${i + 1}T12:00:00Z` }));
+}
 
 function pedido(status: StatusPedido, extra: Partial<Pedido> = {}): Pedido {
   return {
     id: ID,
+    numero: 10482,
     status,
+    historico: historico(status),
+    pagamento: status === 'AGUARDANDO_PAGAMENTO' ? null : { metodo: 'CARTAO', parcelas: 3, finalCartao: '1112' },
     itens: [
       { produtoId: 'p1', nome: 'Esfera Chrome', precoUnitario: 100, quantidade: 2, subtotal: 200 },
       { produtoId: 'p2', nome: 'Cubo Fosco', precoUnitario: 50, quantidade: 12, subtotal: 600 },
@@ -19,7 +31,9 @@ function pedido(status: StatusPedido, extra: Partial<Pedido> = {}): Pedido {
     endereco: { destinatario: 'Ana Souza', cep: '40020000', logradouro: 'Rua Chile', numero: '120', complemento: 'ap. 302', bairro: 'Centro', cidade: 'Salvador', uf: 'BA' },
     frete: { codigo: 'padrao', nome: 'Padrão', valor: 19.9, prazoDias: 5 },
     subtotal: 800,
-    total: 819.9,
+    cupom: 'MINI10',
+    desconto: 80,
+    total: 739.9,
     codigoRastreio: null,
     criadoEm: '2026-10-01T12:00:00Z',
     atualizadoEm: '2026-10-02T15:30:00Z',
@@ -69,18 +83,22 @@ describe('Detalhe do pedido', () => {
     servidor(pedido('EM_SEPARACAO'));
     renderizar();
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Pedido #22222222' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Pedido #10482' })).toBeInTheDocument();
     const tempo = screen.getByRole('list', { name: 'Linha do tempo do pedido' });
     const atual = within(tempo).getAllByRole('listitem').find((li) => li.getAttribute('aria-current') === 'step');
     expect(atual).toHaveTextContent('Em separação');
+    expect(atual).toHaveTextContent('03/10/2026');
+    expect(within(tempo).getByText('Pagamento aprovado').closest('li')).toHaveTextContent(/02\/10\/2026.* · Cartão final 1112/);
     expect(within(tempo).getByText('Enviado').closest('li')).toHaveTextContent('ainda não aconteceu');
 
     const itens = screen.getByRole('table', { name: 'Itens do pedido' });
     expect(within(itens).getByRole('rowheader', { name: 'Esfera Chrome' })).toBeInTheDocument();
     expect(screen.getByText(/Rua Chile, 120, ap\. 302/)).toBeInTheDocument();
     const pagamento = screen.getByRole('heading', { name: 'Pagamento' }).closest('.card') as HTMLElement;
-    expect(within(pagamento).getByText('Pagamento confirmado')).toBeInTheDocument();
-    expect(screen.getByText('Total').nextSibling).toHaveTextContent(/819,90/);
+    expect(within(pagamento).getByText('Cartão de crédito final 1112')).toBeInTheDocument();
+    expect(within(pagamento).getByText(/^3× de R\$\s*246,63 sem juros$/)).toBeInTheDocument();
+    expect(screen.getByText('Desconto (MINI10)').nextSibling).toHaveTextContent(/− R\$\s*80,00/);
+    expect(screen.getByText('Total').nextSibling).toHaveTextContent(/739,90/);
   });
 
   it('mostra o código de rastreio quando existe', async () => {
@@ -109,7 +127,7 @@ describe('Detalhe do pedido', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Cancelar pedido' }));
     const modal = screen.getByRole('dialog', { name: 'Cancelar este pedido?' });
-    expect(modal).toHaveTextContent('o pagamento será estornado');
+    expect(modal).toHaveTextContent(/O pedido #10482 será cancelado e o valor de R\$\s*739,90 será estornado no cartão final 1112/);
     expect(chamadas.some((c) => c.metodo === 'POST')).toBe(false);
 
     await userEvent.click(within(modal).getByRole('button', { name: 'Sim, cancelar pedido' }));
@@ -172,12 +190,34 @@ describe('Detalhe do pedido', () => {
   });
 });
 
+describe('descreverPagamento', () => {
+  it.each([
+    ['sem pagamento', pedido('AGUARDANDO_PAGAMENTO'), ['Aguardando pagamento']],
+    ['Pix', pedido('PAGO', { pagamento: { metodo: 'PIX', parcelas: 1, finalCartao: null } }), ['Pix']],
+    ['cartão à vista', pedido('PAGO', { pagamento: { metodo: 'CARTAO', parcelas: 1, finalCartao: '4242' } }), ['Cartão de crédito final 4242', 'À vista']],
+    ['cancelado sem pagar', pedido('CANCELADO', { pagamento: null }), ['Pedido cancelado antes do pagamento.']],
+  ])('%s', (_, p, esperado) => {
+    expect(descreverPagamento(p)).toEqual(esperado);
+  });
+});
+
 describe('linhaDoTempo', () => {
-  it('cancelado mostra só criado e cancelado', () => {
-    expect(linhaDoTempo(pedido('CANCELADO')).map((e) => [e.rotulo, e.situacao])).toEqual([
-      ['Pedido criado', 'feita'],
-      ['Cancelado', 'atual'],
+  it('cancelado mostra só o que aconteceu, com a data de cada etapa', () => {
+    expect(linhaDoTempo(pedido('CANCELADO')).map((e) => [e.rotulo, e.situacao, e.quando])).toEqual([
+      ['Pedido criado', 'feita', '2026-10-01T12:00:00Z'],
+      ['Pagamento aprovado', 'feita', '2026-10-02T12:00:00Z'],
+      ['Cancelado', 'atual', '2026-10-03T12:00:00Z'],
     ]);
+    const semPagar = pedido('CANCELADO', {
+      pagamento: null,
+      historico: [{ status: 'AGUARDANDO_PAGAMENTO', em: '2026-10-01T12:00:00Z' }, { status: 'CANCELADO', em: '2026-10-01T12:30:00Z' }],
+    });
+    expect(linhaDoTempo(semPagar).map((e) => e.rotulo)).toEqual(['Pedido criado', 'Cancelado']);
+  });
+
+  it('etapa sem registro no histórico fica sem data, em vez de uma inventada', () => {
+    const antigo = pedido('ENVIADO', { historico: [{ status: 'ENVIADO', em: '2026-10-04T12:00:00Z' }] });
+    expect(linhaDoTempo(antigo).map((e) => e.quando)).toEqual(['2026-10-01T12:00:00Z', null, null, '2026-10-04T12:00:00Z', null]);
   });
 
   it('entregue deixa as 4 primeiras feitas e a última atual', () => {

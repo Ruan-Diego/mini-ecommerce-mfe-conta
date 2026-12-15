@@ -92,12 +92,12 @@ describe('Minha conta', () => {
   it('não deixa excluir endereço usado por pedido em andamento e diz por quê', async () => {
     localStorage.setItem(CHAVE, JSON.stringify([enderecoCasa, enderecoTrabalho]));
     pedidosNoServidor([
-      { id: 'abcdef12-0000-4000-8000-000000000000', status: 'PAGO', endereco: { ...enderecoCasa, complemento: 'ap. 302' } },
+      { id: 'abcdef12-0000-4000-8000-000000000000', numero: 10482, status: 'PAGO', endereco: { ...enderecoCasa, complemento: 'ap. 302' } },
     ]);
     renderizar();
 
     const casa = await screen.findByRole('article', { name: 'Endereço Casa' });
-    expect(await within(casa).findByText('Não pode ser excluído: pedido #ABCDEF12 em andamento.')).toBeInTheDocument();
+    expect(await within(casa).findByText('Não pode ser excluído: pedido #10482 em andamento.')).toBeInTheDocument();
     expect(within(casa).getByRole('button', { name: 'Excluir' })).toBeDisabled();
     expect(screen.getByText('1 pedido em andamento')).toBeInTheDocument();
 
