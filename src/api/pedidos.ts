@@ -25,14 +25,33 @@ export interface EnderecoEntrega {
   uf: string;
 }
 
+/** Uma mudança de status, na ordem em que aconteceu. */
+export interface MudancaDeStatus {
+  status: StatusPedido;
+  em: string;
+}
+
+/** Como o pedido foi pago; nulo até o pagamento ser aprovado. */
+export interface PagamentoDoPedido {
+  metodo: 'CARTAO' | 'PIX';
+  parcelas: number;
+  finalCartao: string | null;
+}
+
 export interface Pedido {
   id: string;
+  /** Número que o cliente vê (#10482); o `id` é o que vai na URL. */
+  numero: number;
   status: StatusPedido;
+  historico: MudancaDeStatus[];
   itens: ItemPedido[];
   endereco: EnderecoEntrega;
   frete: { codigo: string; nome: string; valor: number; prazoDias: number };
   subtotal: number;
+  cupom: string | null;
+  desconto: number;
   total: number;
+  pagamento: PagamentoDoPedido | null;
   /** Preenchido quando o pedido é enviado. */
   codigoRastreio: string | null;
   criadoEm: string;

@@ -10,7 +10,12 @@ function pedido(n: number, status: StatusPedido = 'PAGO', extra: Partial<Pedido>
   const dia = String(n).padStart(2, '0');
   return {
     id: `${String(n).padStart(8, '0')}-aaaa-bbbb-cccc-dddddddddddd`,
+    numero: 10000 + n,
     status,
+    historico: [{ status, em: `2026-10-${dia}T12:00:00Z` }],
+    cupom: null,
+    desconto: 0,
+    pagamento: null,
     itens: [{ produtoId: 'p1', nome: `Produto ${n}`, precoUnitario: 10, quantidade: 1, subtotal: 10 }],
     endereco: { destinatario: 'Ana', cep: '40020000', logradouro: 'Rua Chile', numero: '1', complemento: null, bairro: 'Centro', cidade: 'Salvador', uf: 'BA' },
     frete: { codigo: 'padrao', nome: 'Padrão', valor: 19.9, prazoDias: 5 },
@@ -53,9 +58,9 @@ describe('Meus pedidos', () => {
 
     await screen.findByRole('list', { name: 'Pedidos' });
     const ordem = numeros();
-    expect(ordem[0]).toContain('#00000009');
-    expect(ordem[1]).toContain('#00000005');
-    expect(ordem[2]).toContain('#00000003');
+    expect(ordem[0]).toContain('#10009');
+    expect(ordem[1]).toContain('#10005');
+    expect(ordem[2]).toContain('#10003');
     expect(ordem[0]).toContain('Pago');
     expect(ordem[0]).toContain('R$');
   });
@@ -71,7 +76,7 @@ describe('Meus pedidos', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Próxima' }));
     expect(numeros()).toHaveLength(2);
-    expect(numeros()[0]).toContain('#00000002');
+    expect(numeros()[0]).toContain('#10002');
     expect(screen.getByRole('button', { name: 'Próxima' })).toBeDisabled();
   });
 
@@ -83,7 +88,7 @@ describe('Meus pedidos', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Cancelado' }));
     expect(screen.getByRole('button', { name: 'Cancelado' })).toHaveAttribute('aria-pressed', 'true');
     expect(numeros()).toHaveLength(1);
-    expect(numeros()[0]).toContain('#00000020');
+    expect(numeros()[0]).toContain('#10020');
     expect(screen.queryByRole('navigation', { name: 'Paginação' })).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Todos' }));
@@ -124,7 +129,7 @@ describe('Meus pedidos', () => {
     servidor([pedido(7)]);
     renderizar();
 
-    const link = (await screen.findAllByRole('link', { name: /Pedido #00000007/ }))[0];
+    const link = (await screen.findAllByRole('link', { name: /Pedido #10007/ }))[0];
     expect(link).toHaveAttribute('href', '/pedidos/00000007-aaaa-bbbb-cccc-dddddddddddd');
   });
 });

@@ -29,9 +29,11 @@ const JSON_UTF8 = regex(/application\/json.*/.source, 'application/json');
 const PROBLEMA = regex(/application\/(problem\+)?json.*/.source, 'application/problem+json');
 const instante = (exemplo: string) => regex(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z/.source, exemplo);
 
-/** O pedido como as telas da conta leem: status, itens, endereço, frete, valores e datas. */
+/** O pedido como as telas da conta leem: número, status, histórico, itens, endereço, frete, valores e datas. */
 const pedido = (status: string) => ({
   id: uuid(PEDIDO),
+  numero: integer(10482),
+  historico: eachLike({ status: regex(/[A-Z_]+/.source, 'AGUARDANDO_PAGAMENTO'), em: instante('2026-11-20T12:00:00Z') }),
   status: regex(/AGUARDANDO_PAGAMENTO|PAGO|EM_SEPARACAO|ENVIADO|ENTREGUE|CANCELADO/.source, status),
   itens: eachLike({
     produtoId: uuid(PRODUTO),
@@ -51,6 +53,7 @@ const pedido = (status: string) => ({
   }),
   frete: like({ codigo: string('padrao'), nome: string('Padrão'), valor: number(19.9), prazoDias: integer(7) }),
   subtotal: number(200.0),
+  desconto: number(0),
   total: number(219.9),
   criadoEm: instante('2026-11-20T12:00:00Z'),
   atualizadoEm: instante('2026-11-20T12:00:00Z'),
@@ -94,13 +97,21 @@ describe('contrato mfe-conta → pedido-service', () => {
       .given('existe o pedido 22222222-2222-4222-8222-222222222222 do cliente logado')
       .uponReceiving('o detalhe de um pedido do cliente')
       .withRequest({ method: 'GET', path: `/pedidos/pedidos/${PEDIDO}`, headers: CABECALHOS })
-      .willRespondWith({ status: 200, headers: { 'Content-Type': JSON_UTF8 }, body: pedido('PAGO') });
+      .willRespondWith({
+        status: 200,
+        headers: { 'Content-Type': JSON_UTF8 },
+        body: {
+          ...pedido('PAGO'),
+          pagamento: { metodo: regex(/CARTAO|PIX/.source, 'CARTAO'), parcelas: integer(3), finalCartao: regex(/\d{4}/.source, '1112') },
+        },
+      });
 
     await provider.executeTest(async (mock) => {
       vi.stubEnv('VITE_API_URL', mock.url);
       const lido = await obterPedido(obterToken, PEDIDO);
       expect(lido.status).toBe('PAGO');
       expect(lido.endereco.cidade).toBe('São Paulo');
+      expect(lido.pagamento).toEqual({ metodo: 'CARTAO', parcelas: 3, finalCartao: '1112' });
     });
   });
 

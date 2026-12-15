@@ -124,7 +124,7 @@ function Lista({ todos, status, pagina: pedida, onStatus, onPagina }: PropsLista
             <li key={pedido.id}>
               <Link className="card pedido-linha" to={pedido.id}>
                 <span className="pedido-info">
-                  <span className="h4">Pedido {numeroDoPedido(pedido.id)}</span>
+                  <span className="h4">Pedido {numeroDoPedido(pedido)}</span>
                   <span className="muted">
                     {formatarData(pedido.criadoEm)} · {resumoDosItens(pedido)}
                   </span>

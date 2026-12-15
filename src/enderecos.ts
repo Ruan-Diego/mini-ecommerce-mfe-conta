@@ -135,5 +135,4 @@ export function pedidoEmAndamentoNoEndereco(endereco: Endereco, pedidos: Pedido[
   return pedidos.find((p) => EM_ANDAMENTO.has(p.status) && mesmoLugar(p.endereco, endereco));
 }
 
-/** Número curto do pedido para mostrar ao cliente (o id é um UUID). */
-export const numeroDoPedido = (id: string) => `#${id.slice(0, 8).toUpperCase()}`;
+export const numeroDoPedido = (pedido: Pick<Pedido, 'numero'>) => `#${pedido.numero}`;

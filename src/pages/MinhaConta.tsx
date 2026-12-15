@@ -77,8 +77,8 @@ export function MinhaConta() {
         </div>
         {dados?.urlEdicao && (
           <a className="btn btn-sec btn-sm" href={dados.urlEdicao} target="_blank" rel="noreferrer">
-            Editar no provedor <span aria-hidden="true">↗</span>
-            <span className="sr"> (abre em nova aba)</span>
+            Editar no provedor <span aria-hidden="true">↗</span>{' '}
+            <span className="sr">(abre em nova aba)</span>
           </a>
         )}
       </div>
@@ -219,7 +219,7 @@ function CartaoEndereco({ endereco, pedidoEmAndamento, pedidosCarregados, bloque
       )}
       {pedidoEmAndamento && (
         <span id={`bloqueio-${endereco.cep}-${endereco.numero}`} className="muted aviso-bloqueio">
-          Não pode ser excluído: pedido {numeroDoPedido(pedidoEmAndamento.id)} em andamento.
+          Não pode ser excluído: pedido {numeroDoPedido(pedidoEmAndamento)} em andamento.
         </span>
       )}
     </article>
