@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '@ruan-diego/mini-design-system';
 import { meusPedidos, type Pedido } from '../api/pedidos';
-import { useConta } from '../contexto';
+import { useCaminho, useConta } from '../contexto';
 import {
   adicionarEndereco,
   atualizarEndereco,
@@ -31,6 +31,7 @@ type Edicao = null | 'novo' | number;
  */
 export function MinhaConta() {
   const { getToken } = useConta();
+  const caminho = useCaminho();
   const usuario = useRecurso<Usuario | null>(async () => lerUsuario(await getToken()), getToken);
   const pedidos = useRecurso((sinal) => meusPedidos(getToken, sinal), getToken);
   const [enderecos, setEnderecos] = useState<EnderecoSalvo[]>(() => lerEnderecos());
@@ -77,8 +78,8 @@ export function MinhaConta() {
         </div>
         {dados?.urlEdicao && (
           <a className="btn btn-sec btn-sm" href={dados.urlEdicao} target="_blank" rel="noreferrer">
-            Editar no provedor <span aria-hidden="true">↗</span>
-            <span className="sr"> (abre em nova aba)</span>
+            Editar no provedor <span aria-hidden="true">↗</span>{' '}
+            <span className="sr">(abre em nova aba)</span>
           </a>
         )}
       </div>
@@ -132,7 +133,7 @@ export function MinhaConta() {
       )}
 
       <div className="atalhos">
-        <Link className="card atalho" to="pedidos">
+        <Link className="card atalho" to={caminho('pedidos')}>
           <span>
             <span className="h4">Meus pedidos</span>
             <span className="muted">
@@ -219,7 +220,7 @@ function CartaoEndereco({ endereco, pedidoEmAndamento, pedidosCarregados, bloque
       )}
       {pedidoEmAndamento && (
         <span id={`bloqueio-${endereco.cep}-${endereco.numero}`} className="muted aviso-bloqueio">
-          Não pode ser excluído: pedido {numeroDoPedido(pedidoEmAndamento.id)} em andamento.
+          Não pode ser excluído: pedido {numeroDoPedido(pedidoEmAndamento)} em andamento.
         </span>
       )}
     </article>

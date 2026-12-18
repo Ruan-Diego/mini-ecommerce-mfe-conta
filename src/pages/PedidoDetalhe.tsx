@@ -1,12 +1,19 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Button, Modal, Pill } from '@ruan-diego/mini-design-system';
-import { cancelarPedido, obterPedido, type Pedido } from '../api/pedidos';
-import { useConta } from '../contexto';
-import { numeroDoPedido } from '../enderecos';
-import { PODE_CANCELAR, linhaDoTempo, textoDoPagamento } from '../linhaDoTempo';
+import { cancelarPedido, obterPedido, type PagamentoDoPedido, type Pedido } from '../api/pedidos';
+import { useCaminho, useConta } from '../contexto';
+import { formatarCep, numeroDoPedido } from '../enderecos';
+import { PODE_CANCELAR, descreverPagamento, linhaDoTempo } from '../linhaDoTempo';
 import { ROTULO_STATUS, TOM_STATUS, formatarDataHora, formatarMoeda } from '../pedidosLista';
 import { useRecurso } from '../useRecurso';
+
+/** "no Pix", "no cartão final 1112". */
+const ondeEstorna = ({ metodo, finalCartao }: PagamentoDoPedido) =>
+  metodo === 'PIX' ? 'no Pix' : `no cartão${finalCartao ? ` final ${finalCartao}` : ''}`;
+
+/** De quanto em quanto tempo o pedido que espera pagamento é consultado de novo. */
+export const INTERVALO_DA_CONSULTA_MS = 3000;
 
 /** O carrinho aceita de 1 a 10 unidades por item. */
 const MAXIMO_POR_ITEM = 10;
@@ -19,11 +26,12 @@ const MAXIMO_POR_ITEM = 10;
 export function PedidoDetalhe() {
   const { id = '' } = useParams();
   const { getToken } = useConta();
+  const caminho = useCaminho();
   const pedido = useRecurso((sinal) => obterPedido(getToken, id, sinal), `${id}`);
 
   return (
     <section className="wrap conta-detalhe">
-      <Link className="voltar" to="../pedidos">
+      <Link className="voltar" to={caminho('pedidos')}>
         <span aria-hidden="true">←</span> Meus pedidos
       </Link>
 
@@ -58,6 +66,28 @@ function Conteudo({ inicial }: { inicial: Pedido }) {
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
 
+  // O pagamento é aprovado no pagamento-service e o pedido só fica sabendo por evento, um instante depois. Quem chega
+  // aqui logo após pagar ainda vê "Aguardando pagamento": a tela consulta de novo, em silêncio, até o status mudar.
+  const { id, status } = pedido;
+  useEffect(() => {
+    if (status !== 'AGUARDANDO_PAGAMENTO') return;
+    const controle = new AbortController();
+    const relogio = setInterval(() => {
+      obterPedido(getToken, id, controle.signal).then(
+        (atual) => {
+          if (controle.signal.aborted || atual.status === 'AGUARDANDO_PAGAMENTO') return;
+          setPedido(atual);
+          setAviso(`Pedido atualizado: ${ROTULO_STATUS[atual.status]}.`);
+        },
+        () => {}, // falha de rede numa consulta de fundo: a próxima tenta de novo
+      );
+    }, INTERVALO_DA_CONSULTA_MS);
+    return () => {
+      clearInterval(relogio);
+      controle.abort();
+    };
+  }, [getToken, id, status]);
+
   async function cancelar() {
     if (cancelando) return;
     setCancelando(true);
@@ -86,7 +116,7 @@ function Conteudo({ inicial }: { inicial: Pedido }) {
   return (
     <>
       <header className="detalhe-topo">
-        <h1 className="h2 conta-titulo-menor">Pedido {numeroDoPedido(pedido.id)}</h1>
+        <h1 className="h2 conta-titulo-menor">Pedido {numeroDoPedido(pedido)}</h1>
         <Pill tom={TOM_STATUS[pedido.status]}>{ROTULO_STATUS[pedido.status]}</Pill>
         <span className="muted">Feito em {formatarDataHora(pedido.criadoEm)}</span>
       </header>
@@ -104,8 +134,17 @@ function Conteudo({ inicial }: { inicial: Pedido }) {
                   <span className="tempo-ponto" aria-hidden="true" />
                   <span className="tempo-texto">
                     <span className="h4">{etapa.rotulo}</span>
-                    {etapa.quando && <span className="muted">{formatarDataHora(etapa.quando)}</span>}
-                    {etapa.situacao === 'pendente' && <span className="sr"> (ainda não aconteceu)</span>}
+                    {etapa.situacao === 'pendente' && (
+                      <>
+                        {' '}
+                        <span className="sr">(ainda não aconteceu)</span>
+                      </>
+                    )}
+                    {(etapa.quando || etapa.detalhe) && (
+                      <span className="muted">
+                        {[etapa.quando && formatarDataHora(etapa.quando), etapa.detalhe].filter(Boolean).join(' · ')}
+                      </span>
+                    )}
                   </span>
                 </li>
               ))}
@@ -152,7 +191,7 @@ function Conteudo({ inicial }: { inicial: Pedido }) {
               {pedido.endereco.logradouro}, {pedido.endereco.numero}
               {pedido.endereco.complemento ? `, ${pedido.endereco.complemento}` : ''}
               <br />
-              {pedido.endereco.bairro} · {pedido.endereco.cidade}, {pedido.endereco.uf} · {pedido.endereco.cep}
+              {pedido.endereco.bairro} · {pedido.endereco.cidade}, {pedido.endereco.uf} · CEP {formatarCep(pedido.endereco.cep)}
             </address>
             <p className="muted">
               {pedido.frete.nome} · até {pedido.frete.prazoDias} {pedido.frete.prazoDias === 1 ? 'dia útil' : 'dias úteis'}
@@ -161,12 +200,20 @@ function Conteudo({ inicial }: { inicial: Pedido }) {
 
           <div className="card detalhe-bloco">
             <h2 className="h3">Pagamento</h2>
-            <p>{textoDoPagamento(pedido.status)}</p>
+            {descreverPagamento(pedido).map((linha) => (
+              <p key={linha}>{linha}</p>
+            ))}
             <dl className="valores">
               <div>
                 <dt>Subtotal</dt>
                 <dd>{formatarMoeda(pedido.subtotal)}</dd>
               </div>
+              {pedido.desconto > 0 && (
+                <div>
+                  <dt>Desconto{pedido.cupom ? ` (${pedido.cupom})` : ''}</dt>
+                  <dd>− {formatarMoeda(pedido.desconto)}</dd>
+                </div>
+              )}
               <div>
                 <dt>Frete</dt>
                 <dd>{pedido.frete.valor === 0 ? 'Grátis' : formatarMoeda(pedido.frete.valor)}</dd>
@@ -191,8 +238,9 @@ function Conteudo({ inicial }: { inicial: Pedido }) {
 
       <Modal aberto={confirmando} titulo="Cancelar este pedido?" aoFechar={() => !cancelando && setConfirmando(false)} rotuloFechar="Fechar">
         <p>
-          O pedido {numeroDoPedido(pedido.id)} será cancelado
-          {pedido.status === 'PAGO' ? ' e o pagamento será estornado' : ''}. Não dá para desfazer.
+          O pedido {numeroDoPedido(pedido)} será cancelado
+          {pedido.pagamento ? ` e o valor de ${formatarMoeda(pedido.total)} será estornado ${ondeEstorna(pedido.pagamento)}` : ''}. Não dá
+          para desfazer.
         </p>
         {erro && (
           <p role="alert" className="erro-modal">
