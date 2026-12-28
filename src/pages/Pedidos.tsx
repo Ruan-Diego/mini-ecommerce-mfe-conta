@@ -1,12 +1,11 @@
 import { Link, useSearchParams } from 'react-router-dom';
-import { Button, Chip, Pill } from '@ruan-diego/mini-design-system';
+import { Button, Chip } from '@ruan-diego/mini-design-system';
 import { meusPedidos, type StatusPedido } from '../api/pedidos';
 import { useCaminho, useConta } from '../contexto';
 import { numeroDoPedido } from '../enderecos';
 import {
   ROTULO_STATUS,
   STATUS_DO_FILTRO,
-  TOM_STATUS,
   ehStatus,
   filtrar,
   formatarData,
@@ -16,6 +15,7 @@ import {
   resumoDosItens,
 } from '../pedidosLista';
 import { useRecurso } from '../useRecurso';
+import { Status } from './Status';
 
 /**
  * Meus pedidos: lista paginada (10 por página) com filtro por status, do mais recente para o mais antigo.
@@ -42,10 +42,15 @@ export function Pedidos() {
       <h1 className="h2 conta-titulo-menor">Meus pedidos</h1>
 
       {pedidos.estado === 'carregando' && (
-        <div className="lista-pedidos" role="status" aria-label="Carregando pedidos">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="card pedido-esqueleto" aria-hidden="true" />
-          ))}
+        <div className="pedidos-esqueleto" role="status" aria-label="Carregando pedidos">
+          <div className="esq esq-filtros" />
+          <div className="card pedidos-tabela">
+            {Array.from({ length: 6 }, (_, i) => (
+              <div key={i} className="esq-linha">
+                <div className="esq" />
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
@@ -84,7 +89,6 @@ function Lista({ todos, status, pagina: pedida, onStatus, onPagina }: PropsLista
     return (
       <div className="card estado-vazio">
         <p className="h4">Você ainda não fez nenhum pedido.</p>
-        <p className="muted">Quando comprar, seus pedidos aparecem aqui.</p>
         <Link className="btn btn-pri" to="/">
           Ver produtos
         </Link>
@@ -133,34 +137,36 @@ function Lista({ todos, status, pagina: pedida, onStatus, onPagina }: PropsLista
                   <th scope="col">Total</th>
                   <th scope="col">Status</th>
                   <th scope="col">
-                    <span className="sr">Ação</span>
+                    <span className="sr">Abrir</span>
                   </th>
                 </tr>
               </thead>
               <tbody>
                 {itens.map((pedido) => (
                   <tr key={pedido.id}>
-                    <td className="mono">{numeroDoPedido(pedido)}</td>
+                    {/* Um link só, esticado por cima da linha: a linha inteira abre o pedido e o teclado para uma vez nela. */}
+                    <td className="mono">
+                      <Link className="linha-link" to={caminho(`pedidos/${pedido.id}`)}>
+                        <span className="sr">Ver detalhes do pedido</span>{' '}
+                        {numeroDoPedido(pedido)}
+                      </Link>
+                    </td>
                     <td className="muted">{formatarData(pedido.criadoEm)}</td>
                     <td>{resumoDosItens(pedido)}</td>
                     <td className="price">{formatarMoeda(pedido.total)}</td>
                     <td>
-                      <Pill tom={TOM_STATUS[pedido.status]}>{ROTULO_STATUS[pedido.status]}</Pill>
+                      <Status status={pedido.status} />
                     </td>
                     <td className="pedidos-acao">
-                      <Link className="btn btn-sec btn-sm" to={caminho(`pedidos/${pedido.id}`)}>
-                        Ver detalhes{' '}
-                        <span className="sr">do pedido {numeroDoPedido(pedido)}</span>
-                      </Link>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                        <path d="m9 5 7 7-7 7" />
+                      </svg>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          <p className="muted pedidos-contagem">
-            {filtrados.length} {filtrados.length === 1 ? 'pedido' : 'pedidos'} · mais recentes primeiro
-          </p>
         </>
       )}
 

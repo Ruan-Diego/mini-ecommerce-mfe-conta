@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Button, Modal, Pill } from '@ruan-diego/mini-design-system';
+import { Button, Modal } from '@ruan-diego/mini-design-system';
 import { cancelarPedido, obterPedido, type PagamentoDoPedido, type Pedido } from '../api/pedidos';
 import { useCaminho, useConta } from '../contexto';
 import { formatarCep, numeroDoPedido } from '../enderecos';
 import { PODE_CANCELAR, descreverPagamento, linhaDoTempo } from '../linhaDoTempo';
-import { ROTULO_STATUS, TOM_STATUS, formatarDataHora, formatarMoeda } from '../pedidosLista';
+import { ROTULO_STATUS, formatarDataHora, formatarMoeda } from '../pedidosLista';
 import { useRecurso } from '../useRecurso';
+import { Status } from './Status';
 
 /** "no Pix", "no cartão final 1112". */
 const ondeEstorna = ({ metodo, finalCartao }: PagamentoDoPedido) =>
@@ -35,7 +36,21 @@ export function PedidoDetalhe() {
         <span aria-hidden="true">←</span> Meus pedidos
       </Link>
 
-      {pedido.estado === 'carregando' && <div className="card pedido-esqueleto detalhe-esqueleto" role="status" aria-label="Carregando pedido" />}
+      {pedido.estado === 'carregando' && (
+        <div className="detalhe-esqueleto" role="status" aria-label="Carregando pedido">
+          <div className="esq esq-titulo" />
+          <div className="detalhe-grade">
+            <div className="detalhe-coluna">
+              <div className="card esq esq-tempo" />
+              <div className="card esq esq-bloco" />
+            </div>
+            <div className="detalhe-coluna">
+              <div className="card esq esq-bloco" />
+              <div className="card esq esq-bloco" />
+            </div>
+          </div>
+        </div>
+      )}
 
       {pedido.estado === 'erro' && (
         <div className="card estado-vazio" role="alert">
@@ -117,7 +132,7 @@ function Conteudo({ inicial }: { inicial: Pedido }) {
     <>
       <header className="detalhe-topo">
         <h1 className="h2 conta-titulo-menor">Pedido {numeroDoPedido(pedido)}</h1>
-        <Pill tom={TOM_STATUS[pedido.status]}>{ROTULO_STATUS[pedido.status]}</Pill>
+        <Status status={pedido.status} />
         <span className="muted">Feito em {formatarDataHora(pedido.criadoEm)}</span>
       </header>
       <p className="sr" role="status" aria-live="polite">

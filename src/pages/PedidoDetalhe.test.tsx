@@ -183,7 +183,7 @@ describe('Detalhe do pedido', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('transição de ENVIADO para CANCELADO não é permitida');
     expect(screen.getByRole('dialog')).toBeInTheDocument();
-    expect(screen.getByText('Pago', { selector: '.pill' })).toBeInTheDocument();
+    expect(screen.getByText('Pago')).toBeInTheDocument();
   });
 
   it('Comprar novamente emite carrinho:adicionar-item por item, no máximo 10 por item', async () => {

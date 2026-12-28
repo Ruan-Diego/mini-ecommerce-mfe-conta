@@ -1,13 +1,11 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { Button } from '@ruan-diego/mini-design-system';
 import { meusPedidos, type Pedido } from '../api/pedidos';
-import { useCaminho, useConta } from '../contexto';
+import { useConta } from '../contexto';
 import {
   adicionarEndereco,
   atualizarEndereco,
   ENDERECO_VAZIO,
-  EM_ANDAMENTO,
   excluirEndereco,
   formatarCep,
   lerEnderecos,
@@ -17,7 +15,7 @@ import {
   tornarPrincipal,
   type EnderecoSalvo,
 } from '../enderecos';
-import { iniciais, lerUsuario, type Usuario } from '../usuario';
+import { lerUsuario, type Usuario } from '../usuario';
 import { useRecurso } from '../useRecurso';
 import { FormEndereco } from './FormEndereco';
 
@@ -26,12 +24,10 @@ type Edicao = null | 'novo' | number;
 
 /**
  * Minha conta: dados do Keycloak (lidos do token, com link para editar no provedor) e os endereços salvos.
- * Os pedidos do cliente são buscados para dois fins: o atalho "Meus pedidos" e a regra de não excluir endereço
- * usado por pedido em andamento.
+ * Os pedidos do cliente são buscados só para a regra de não excluir endereço usado por pedido em andamento.
  */
 export function MinhaConta() {
   const { getToken } = useConta();
-  const caminho = useCaminho();
   const usuario = useRecurso<Usuario | null>(async () => lerUsuario(await getToken()), getToken);
   const pedidos = useRecurso((sinal) => meusPedidos(getToken, sinal), getToken);
   const [enderecos, setEnderecos] = useState<EnderecoSalvo[]>(() => lerEnderecos());
@@ -39,9 +35,7 @@ export function MinhaConta() {
   const [aviso, setAviso] = useState('');
 
   const listaDePedidos: Pedido[] = pedidos.estado === 'pronto' ? pedidos.dados : [];
-  const emAndamento = listaDePedidos.filter((p) => EM_ANDAMENTO.has(p.status)).length;
   const dados = usuario.estado === 'pronto' ? usuario.dados : null;
-  const primeiroNome = dados?.nome.split(/\s+/)[0];
 
   function salvar(endereco: EnderecoSalvo) {
     try {
@@ -66,19 +60,16 @@ export function MinhaConta() {
 
   return (
     <>
-      <h1 className="h2 conta-titulo">{primeiroNome ? `Olá, ${primeiroNome}.` : 'Minha conta'}</h1>
+      <h1 className="h2 conta-titulo">Minha conta</h1>
 
       <div className="card perfil">
-        <div className="perfil-avatar" aria-hidden="true">
-          {iniciais(dados?.nome ?? '')}
-        </div>
         <div className="perfil-dados">
           <span className="h3">{dados?.nome ?? 'Carregando…'}</span>
-          {dados?.email && <span className="muted">{dados.email}</span>}
+          <span className="muted">{dados?.email ?? '\u00a0'}</span>
         </div>
         {dados?.urlEdicao && (
           <a className="btn btn-sec btn-sm" href={dados.urlEdicao} target="_blank" rel="noreferrer">
-            Editar no provedor <span aria-hidden="true">↗</span>{' '}
+            Editar dados <span aria-hidden="true">↗</span>{' '}
             <span className="sr">(abre em nova aba)</span>
           </a>
         )}
@@ -92,7 +83,7 @@ export function MinhaConta() {
           disabled={edicao !== null || enderecos.length >= MAXIMO}
           title={enderecos.length >= MAXIMO ? `Você pode guardar até ${MAXIMO} endereços.` : undefined}
         >
-          + Novo endereço
+          Novo endereço
         </Button>
       </div>
       <p className="sr" role="status" aria-live="polite">
@@ -131,24 +122,6 @@ export function MinhaConta() {
           )}
         </div>
       )}
-
-      <div className="atalhos">
-        <Link className="card atalho" to={caminho('pedidos')}>
-          <span>
-            <span className="h4">Meus pedidos</span>
-            <span className="muted">
-              {pedidos.estado === 'carregando'
-                ? 'Carregando…'
-                : pedidos.estado === 'erro'
-                  ? 'Não foi possível carregar agora'
-                  : emAndamento === 0
-                    ? 'Nenhum pedido em andamento'
-                    : `${emAndamento} ${emAndamento === 1 ? 'pedido' : 'pedidos'} em andamento`}
-            </span>
-          </span>
-          <Seta />
-        </Link>
-      </div>
     </>
   );
 }
@@ -173,10 +146,10 @@ function CartaoEndereco({ endereco, pedidoEmAndamento, pedidosCarregados, bloque
   const podeExcluir = pedidosCarregados && !pedidoEmAndamento;
 
   return (
-    <article className={`card endereco${endereco.principal ? ' endereco-principal' : ''}`} aria-label={`Endereço ${titulo}`}>
+    <article className="card endereco" aria-label={`Endereço ${titulo}`}>
       <div className="endereco-topo">
         <span className="h4">{titulo}</span>
-        {endereco.principal && <span className="pill pill-ac">Principal</span>}
+        {endereco.principal && <span className="pill">Principal</span>}
       </div>
       <span className="muted">
         {endereco.logradouro}, {endereco.numero}
@@ -224,13 +197,5 @@ function CartaoEndereco({ endereco, pedidoEmAndamento, pedidosCarregados, bloque
         </span>
       )}
     </article>
-  );
-}
-
-function Seta() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-      <path d="M5 12h14M13 6l6 6-6 6" />
-    </svg>
   );
 }
