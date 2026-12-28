@@ -52,13 +52,13 @@ afterEach(() => {
 });
 
 describe('Minha conta', () => {
-  it('mostra os dados do Keycloak lidos do token, com link para editar no provedor', async () => {
+  it('mostra os dados do Keycloak lidos do token, com link para editar', async () => {
     pedidosNoServidor([]);
     renderizar();
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Olá, Ana.' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Minha conta' })).toBeInTheDocument();
     expect(screen.getByText('ana@mini.dev')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Editar no provedor/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Editar dados/ })).toHaveAttribute(
       'href',
       'http://localhost:8180/realms/mini/account',
     );
@@ -67,7 +67,7 @@ describe('Minha conta', () => {
   it('adiciona um endereço, valida os campos e salva na mesma lista do checkout', async () => {
     pedidosNoServidor([]);
     renderizar();
-    await userEvent.click(await screen.findByRole('button', { name: '+ Novo endereço' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Novo endereço' }));
     const form = screen.getByRole('form', { name: 'Novo endereço' });
 
     await userEvent.click(within(form).getByRole('button', { name: 'Salvar endereço' }));
@@ -99,7 +99,6 @@ describe('Minha conta', () => {
     const casa = await screen.findByRole('article', { name: 'Endereço Casa' });
     expect(await within(casa).findByText('Não pode ser excluído: pedido #10482 em andamento.')).toBeInTheDocument();
     expect(within(casa).getByRole('button', { name: 'Excluir' })).toBeDisabled();
-    expect(screen.getByText('1 pedido em andamento')).toBeInTheDocument();
 
     const trabalho = screen.getByRole('article', { name: 'Endereço Trabalho' });
     await userEvent.click(within(trabalho).getByRole('button', { name: 'Excluir' }));

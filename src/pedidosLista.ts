@@ -12,15 +12,6 @@ export const ROTULO_STATUS: Record<StatusPedido, string> = {
   CANCELADO: 'Cancelado',
 };
 
-export const TOM_STATUS: Record<StatusPedido, 'neutro' | 'destaque' | 'aviso' | 'erro' | 'sucesso'> = {
-  AGUARDANDO_PAGAMENTO: 'aviso',
-  PAGO: 'destaque',
-  EM_SEPARACAO: 'destaque',
-  ENVIADO: 'destaque',
-  ENTREGUE: 'sucesso',
-  CANCELADO: 'erro',
-};
-
 export const STATUS_DO_FILTRO = Object.keys(ROTULO_STATUS) as StatusPedido[];
 
 export const ehStatus = (valor: string | null): valor is StatusPedido => !!valor && valor in ROTULO_STATUS;
